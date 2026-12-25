@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.3
+
+- Every snap is copied to the clipboard right away; switch it off in Settings › General
+- The editor closes once the picture is saved; ⌃S works like ⌘S
+
 ## 1.0.2
 
 - New icon: a puma's paw, also in the menu bar

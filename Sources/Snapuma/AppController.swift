@@ -229,11 +229,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     }
 
     /// What happens with a finished snap, as chosen in the settings.
-    private func deliver(_ shot: Shot) {
+    func deliver(_ shot: Shot) {
         let s = Store.shared.settings
         if s.soundEffects { NSSound(contentsOfFile: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif", byReference: true)?.play() }
         let name = FilenameTemplate.expand(s.filenameTemplate, window: shot.windowTitle, type: s.imageFormat.rawValue)
         if s.autosave || s.afterCapture == .save { save(shot, name: name, announce: s.afterCapture != .editor) }
+        if s.copySnaps && s.afterCapture != .copy { Clipboard.copySnap(shot.image, scale: shot.scale) }
         switch s.afterCapture {
         case .editor: EditorWindow.show(shot, name: name)
         case .copy: remember(shot, name); Clipboard.copy(shot.image, scale: shot.scale); Toast.shared.show("Image copied to clipboard") { self.perform(.openLatest) }

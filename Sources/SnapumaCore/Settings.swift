@@ -117,6 +117,7 @@ public enum VideoQuality: String, Codable, CaseIterable, Identifiable, Sendable 
 
 public struct Settings: Codable, Equatable {
     public var afterCapture = AfterCapture.editor
+    public var copySnaps = true
     public var soundEffects = false
     public var externalEditor = "/System/Applications/Preview.app"
 

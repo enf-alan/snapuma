@@ -2,18 +2,38 @@ import AppKit
 import SnapumaCore
 
 enum Clipboard {
-    static func copy(_ image: CGImage, scale: Double, fileURL: URL? = nil, to board: NSPasteboard = .general) {
+    /// Tests use a clipboard of their own.
+    static var board = NSPasteboard.general
+    private static let queue = DispatchQueue(label: "clipboard", qos: .userInitiated)
+    private static var lastSnap = -1
+
+    static func copy(_ image: CGImage, scale: Double, fileURL: URL? = nil, to board: NSPasteboard = board) {
+        write(item(image, scale: scale, fileURL: fileURL), to: board)
+    }
+    /// Copies a new snap without holding up the editor. Anything copied while the picture is being prepared wins, except an older snap.
+    static func copySnap(_ image: CGImage, scale: Double) {
+        let before = board.changeCount
+        queue.async {
+            let i = item(image, scale: scale)
+            onMain {
+                guard board.changeCount == before || board.changeCount == lastSnap else { return }
+                write(i, to: board); lastSnap = board.changeCount
+            }
+        }
+    }
+    private static func write(_ item: NSPasteboardItem, to board: NSPasteboard) { board.clearContents(); board.writeObjects([item]) }
+
+    private static func item(_ image: CGImage, scale: Double, fileURL: URL? = nil) -> NSPasteboardItem {
         let item = NSPasteboardItem()
         if let png = ImageEncoder.encode(image, scale: scale, format: .png, quality: 1) { item.setData(png.data, forType: .png) }
         let rep = NSBitmapImageRep(cgImage: image)
         rep.size = NSSize(width: Double(image.width) / scale, height: Double(image.height) / scale)
         if let tiff = rep.tiffRepresentation(using: .lzw, factor: 0) { item.setData(tiff, forType: .tiff) }
         if let fileURL { item.setString(fileURL.absoluteString, forType: .fileURL) }
-        board.clearContents()
-        board.writeObjects([item])
+        return item
     }
 
-    static func image(from board: NSPasteboard = .general) -> (CGImage, Double)? {
+    static func image(from board: NSPasteboard = board) -> (CGImage, Double)? {
         if let url = (board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL])?.first,
            let data = try? Data(contentsOf: url), let r = ImageEncoder.decode(data) { return (r.image, r.scale) }
         for t in [NSPasteboard.PasteboardType.png, .tiff] {

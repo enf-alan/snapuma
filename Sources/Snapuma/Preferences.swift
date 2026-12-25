@@ -57,6 +57,8 @@ private struct GeneralTab: View {
         Form {
             Section {
                 Picker("After a snap", selection: $store.settings.afterCapture) { ForEach(AfterCapture.allCases) { Text($0.title).tag($0) } }
+                Toggle("Copy every snap to the clipboard", isOn: Binding(get: { store.settings.copySnaps || store.settings.afterCapture == .copy }, set: { store.settings.copySnaps = $0 }))
+                    .disabled(store.settings.afterCapture == .copy)
                 Toggle("Sound effects", isOn: $store.settings.soundEffects)
                 LabeledContent("External editor") { Text(editorName); Button("Choose…", action: chooseEditor) }
             }

@@ -238,14 +238,20 @@ final class EditorWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
         options.refresh()
         p.beginSheetModal(for: window) { r in
             guard r == .OK, let url = p.url else { return }
-            guard let e = self.model.encoded(format: options.format, quality: options.quality, shrink: options.shrink) else { return Toast.shared.show("The picture could not be saved", isError: true) }
-            do {
-                try e.data.write(to: url, options: .atomic)
-                self.model.name = url.deletingPathExtension().lastPathComponent
-                self.model.markClean()
-                Toast.shared.show("Image saved") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
-            } catch { NSAlert(error: error).beginSheetModal(for: window) }
+            p.orderOut(nil)
+            self.write(to: url, options)
         }
+    }
+    /// A saved picture is done, so its window goes away. If saving fails, it stays.
+    func write(to url: URL, _ options: SaveOptions) {
+        guard let e = model.encoded(format: options.format, quality: options.quality, shrink: options.shrink) else { return Toast.shared.show("The picture could not be saved", isError: true) }
+        do {
+            try e.data.write(to: url, options: .atomic)
+            model.name = url.deletingPathExtension().lastPathComponent
+            model.markClean()
+            Toast.shared.show("Image saved") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+            close()
+        } catch { if let window { NSAlert(error: error).beginSheetModal(for: window) } }
     }
 }
 
