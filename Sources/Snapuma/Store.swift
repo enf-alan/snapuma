@@ -1,0 +1,53 @@
+import AppKit
+import Combine
+import SnapumaCore
+import SwiftUI
+
+/// `@State` became a macro that needs full Xcode. The property wrapper behind it still works everywhere.
+typealias LocalState = SwiftUI.State
+/// SwiftUI has a `Settings` of its own.
+typealias Settings = SnapumaCore.Settings
+
+final class Store: ObservableObject {
+    static let shared = Store()
+    private static let key = "settings"
+
+    @Published var settings: Settings {
+        didSet {
+            guard settings != oldValue, let data = try? JSONEncoder().encode(settings) else { return }
+            UserDefaults.standard.set(data, forKey: Self.key)
+        }
+    }
+
+    private init() {
+        settings = UserDefaults.standard.data(forKey: Self.key).map(Settings.load) ?? Settings()
+    }
+
+    /// 1 when the user asked macOS for less transparency.
+    var opacity: Double {
+        NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency ? 1 : settings.windowOpacity
+    }
+}
+
+func onMain(after seconds: Double = 0, _ work: @escaping () -> Void) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds, execute: work)
+}
+
+extension NSScreen {
+    var displayID: CGDirectDisplayID { deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID ?? CGMainDisplayID() }
+    static var underMouse: NSScreen {
+        screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) } ?? main ?? screens[0]
+    }
+    static func with(id: CGDirectDisplayID) -> NSScreen? { screens.first { $0.displayID == id } }
+    /// AppKit's global coordinates count from the bottom of the first screen, CoreGraphics' from its top.
+    static func flip(_ r: CGRect) -> CGRect {
+        CGRect(x: r.minX, y: (screens.first?.frame.maxY ?? 0) - r.maxY, width: r.width, height: r.height)
+    }
+    /// A global AppKit rect in this screen's own top-left coordinates.
+    func local(_ r: CGRect) -> CGRect {
+        CGRect(x: r.minX - frame.minX, y: frame.maxY - r.maxY, width: r.width, height: r.height)
+    }
+    func global(_ r: CGRect) -> CGRect {
+        CGRect(x: r.minX + frame.minX, y: frame.maxY - r.maxY, width: r.width, height: r.height)
+    }
+}
