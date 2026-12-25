@@ -9,6 +9,7 @@ import SwiftUI
 enum Demo {
     static func run() -> Bool {
         let env = ProcessInfo.processInfo.environment
+        if let b = env["SNAPUMA_BOARD"] { Clipboard.board = NSPasteboard(name: .init(b)) }
         guard let what = env["SNAPUMA_DEMO"] else { return false }
         if what == "selftest" { Task { @MainActor in await selfTest(URL(fileURLWithPath: env["SNAPUMA_IMAGE"]!)) }; return true }
         if what == "uitest" { Task { @MainActor in await uiTest(env["SNAPUMA_IMAGE"]!) }; return true }
@@ -193,6 +194,33 @@ enum Demo {
         let e = m.encoded(format: .jpeg, quality: 0.5, shrink: true); check(e.flatMap { ImageEncoder.decode($0.data) }?.image.width == 800, "saving with shrink halves the size")
         c.zoomOriginal(nil); await settle(); check(abs(canvas.zoom - 0.5) < 0.001, "original size"); c.zoomIn(nil); await settle(); check(canvas.zoom > 0.6, "zoom in"); c.zoomFit(nil)
         w.performClose(nil); await settle(); check(EditorWindow.open.isEmpty && Latest.model === m, "closing keeps the picture for Open Latest")
+
+        // Saving closes the editor, a failed save does not.
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("snapuma-uitest-\(UUID().uuidString)")
+        try! FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        EditorWindow.show(m, activate: false)
+        let c2 = EditorWindow.open[0]
+        c2.write(to: folder.appendingPathComponent("missing/a.png"), SaveOptions(model: m)); try? await Task.sleep(for: .milliseconds(400))
+        check(EditorWindow.open.count == 1 && c2.window!.isVisible && c2.window!.attachedSheet != nil, "a failed save says so and keeps the editor")
+        if let s = c2.window!.attachedSheet { c2.window!.endSheet(s) }; try? await Task.sleep(for: .milliseconds(400))
+        let file = folder.appendingPathComponent("saved.png")
+        c2.write(to: file, SaveOptions(model: m)); await settle()
+        check(EditorWindow.open.isEmpty && !c2.window!.isVisible && (try? Data(contentsOf: file)).flatMap(ImageEncoder.decode)?.image.width == 1600, "saving writes the file and closes the editor")
+        check(Latest.model === m && m.name == "saved" && !m.isEdited, "Open Latest still has the saved picture")
+        try? FileManager.default.removeItem(at: folder)
+
+        // Every snap is copied, on a private clipboard.
+        let own = NSPasteboard(name: .init("snapuma-snaps")); own.clearContents(); Clipboard.board = own
+        let shot = Shot(image: r.image, scale: 2), half = Shot(image: r.image.cropping(to: CGRect(x: 0, y: 0, width: 300, height: 200))!, scale: 2)
+        func wait() async { try? await Task.sleep(for: .milliseconds(900)) }
+        func closeAll() { EditorWindow.open.forEach { $0.close() } }
+        Store.shared.settings.copySnaps = true
+        AppController.shared.deliver(shot); await wait(); check(EditorWindow.open.count == 1 && Clipboard.image()?.0.width == 1600, "a snap opens the editor and is on the clipboard")
+        AppController.shared.deliver(shot); AppController.shared.deliver(half); await wait(); check(Clipboard.image()?.0.width == 300, "of two quick snaps the newer one stays")
+        AppController.shared.deliver(shot); own.clearContents(); own.setString("mine", forType: .string); await wait(); check(own.string(forType: .string) == "mine", "a copy made meanwhile is not overwritten")
+        Store.shared.settings.copySnaps = false
+        AppController.shared.deliver(shot); await wait(); check(own.string(forType: .string) == "mine", "switched off, the clipboard is left alone")
+        closeAll(); own.releaseGlobally(); Clipboard.board = .general
         Store.shared.settings = saved
         print(failures == 0 ? "ALL OK" : "\(failures) FAILED"); fflush(stdout); NSApp.terminate(nil)
     }

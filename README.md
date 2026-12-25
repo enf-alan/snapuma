@@ -20,11 +20,13 @@ Needs macOS 26 or later. Snapuma lives in the menu bar and keeps itself up to da
 | ⌘2 | Snap the full screen |
 | ⌥⌘0 | Open the latest image again |
 
+Every snap is also copied to the clipboard, ready to paste. **Settings › General** switches that off.
+
 These work everywhere, so ⌘1 and ⌘2 no longer reach other apps. Change them, or add more, in **Settings › Hotkeys**.
 
 **While selecting an area:** ⇧ square · Space move the area · ⌘ snap after a delay · ⌥ record video instead · ⌘C copy the color under the pointer · ⌘A copy text from a QR code, or the text in the area · Esc cancel
 
-**In the editor:** A arrow · R rectangle · L line · O ellipse · P pen · T text · N text with arrow · B blur · C crop · ⌘[ and ⌘] thickness · ⌘C copy · ⌥⌘C copy and close · ⌘S save · ⌘E external editor
+**In the editor:** A arrow · R rectangle · L line · O ellipse · P pen · T text · N text with arrow · B blur · C crop · ⌘[ and ⌘] thickness · ⌘C copy · ⌥⌘C copy and close · ⌘S save and close · ⌘E external editor
 
 | Hold while drawing | ⇧ | ⌘ | ⌥ |
 | --- | --- | --- | --- |

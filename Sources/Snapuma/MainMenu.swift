@@ -8,6 +8,9 @@ enum MainMenu {
             let i = NSMenuItem(title: t, action: a, keyEquivalent: key); i.keyEquivalentModifierMask = flags; i.target = target; i.tag = tag
             return i
         }
+        // ⌃S saves too, for hands used to other systems.
+        let controlS = item("Save…", #selector(EditorWindow.saveImage(_:)), "s", .control)
+        controlS.isHidden = true; controlS.allowsKeyEquivalentWhenHidden = true
         let line = { NSMenuItem.separator() }, app = AppController.shared
         typealias E = EditorWindow
         menu("Snapuma", [
@@ -17,7 +20,7 @@ enum MainMenu {
         ])
         menu("File", [
             item("Open…", #selector(AppController.openPanel), "o", target: app), item("Close", #selector(NSWindow.performClose(_:)), "w"), line(),
-            item("Save…", #selector(E.saveImage(_:)), "s"), item("Open in External Editor", #selector(E.openExternal(_:)), "e"), line(),
+            item("Save…", #selector(E.saveImage(_:)), "s"), controlS, item("Open in External Editor", #selector(E.openExternal(_:)), "e"), line(),
             item("Print…", #selector(E.printImage(_:)), "p"),
         ])
         menu("Edit", [

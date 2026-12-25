@@ -166,14 +166,14 @@ func shape(_ k: ShapeKind, _ a: CGPoint, _ b: CGPoint, _ c: RGBA = RGBA(1, 0, 0)
     @Test func defaults() {
         let s = Settings()
         #expect(s.hotKey(.captureArea)?.display == "⌘1" && s.hotKey(.captureFullscreen)?.display == "⌘2" && s.hotKey(.openLatest)?.display == "⌥⌘0")
-        #expect(s.windowOpacity == 0.6)
+        #expect(s.windowOpacity == 0.6 && s.copySnaps)
     }
     @Test func roundTripAndRepair() throws {
         var s = Settings(); s.jpegQuality = 0.4; s.setHotKey(nil, for: .openLatest)
         #expect(Settings.load(from: try JSONEncoder().encode(s)) == s)
         let broken = Data(#"{"jpegQuality":0.3,"imageFormat":"bogus","unknown":1}"#.utf8)
         let r = Settings.load(from: broken)
-        #expect(r.jpegQuality == 0.3 && r.imageFormat == .png)
+        #expect(r.jpegQuality == 0.3 && r.imageFormat == .png && r.copySnaps)
         #expect(Settings.load(from: Data("nonsense".utf8)) == Settings())
     }
     @Test func shortcutBelongsToOneAction() {
