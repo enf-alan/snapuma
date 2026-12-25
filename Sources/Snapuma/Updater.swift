@@ -1,12 +1,13 @@
 import AppKit
 import Sparkle
 
-/// Looks for a new release once a day, downloads it and installs it while Snapuma is idle.
+/// Looks for a new release once a day, downloads it and installs it while nobody is using Snapuma.
 final class Updater: NSObject, SPUUpdaterDelegate, ObservableObject {
     static let shared = Updater()
     private lazy var controller = SPUStandardUpdaterController(startingUpdater: false, updaterDelegate: self, userDriverDelegate: nil)
     private var install: (() -> Void)?
     private var timer: Timer?
+    private var quietChecks = 0
     private var available: Bool { Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") != nil }
 
     func start() { if available { controller.startUpdater() } }
@@ -28,13 +29,16 @@ final class Updater: NSObject, SPUUpdaterDelegate, ObservableObject {
     func updater(_ u: SPUUpdater, willInstallUpdateOnQuit item: SUAppcastItem, immediateInstallationBlock block: @escaping () -> Void) -> Bool {
         // A menu bar app is hardly ever quit, so waiting for that would mean never updating.
         install = block
+        quietChecks = 0
         timer?.invalidate()
-        timer = Timer.scheduledTimer(withTimeInterval: 30, repeats: true) { [weak self] _ in self?.installIfIdle() }
+        timer = Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { [weak self] _ in self?.installIfUnused() }
         return true
     }
-    private func installIfIdle() {
-        let quiet = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: CGEventType(rawValue: ~0)!)
-        guard let install, !AppController.shared.isBusy, quiet > 20 else { return }
+    /// Waits until Snapuma has had no window, selection or recording open for three checks in a row.
+    /// The rest of the Mac may be busy: the restart takes a second and opens nothing.
+    private func installIfUnused() {
+        quietChecks = AppController.shared.isBusy ? 0 : quietChecks + 1
+        guard let install, quietChecks >= 3 else { return }
         timer?.invalidate(); timer = nil; self.install = nil
         install()
     }

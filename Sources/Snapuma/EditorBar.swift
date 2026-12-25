@@ -57,13 +57,13 @@ struct EditorBar: View {
     private var style: some View {
         HStack(spacing: 8) {
             Button { showStyle.toggle() } label: {
-                RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: store.settings.color.nsColor))
+                RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: model.color.nsColor))
                     .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(.white.opacity(0.7), lineWidth: 1.5) }
                     .frame(width: 26, height: 20).padding(4).contentShape(.rect)
             }
             .buttonStyle(.plain).tip("Color and style").popover(isPresented: $showStyle, arrowEdge: .bottom) { StylePanel(model: model) }
             Circle().fill(.secondary).frame(width: 5, height: 5)
-            Slider(value: Binding(get: { store.settings.size }, set: { model.setSize($0) }), in: 1...20) { model.begin(); if !$0 { model.end() } }
+            Slider(value: Binding(get: { model.size }, set: { model.setSize($0) }), in: 1...20) { model.begin(); if !$0 { model.end() } }
                 .controlSize(.small).frame(width: 84).tip("Thickness and text size", "⌘[ and ⌘]")
             Circle().fill(.secondary).frame(width: 12, height: 12)
         }
@@ -105,12 +105,12 @@ struct StylePanel: View {
                 GridRow { ForEach(RGBA.palette.prefix(5), id: \.self, content: swatch) }
                 GridRow {
                     ForEach(RGBA.palette.suffix(4), id: \.self, content: swatch)
-                    ColorPicker("", selection: Binding(get: { Color(nsColor: store.settings.color.nsColor) }, set: { model.setColor(RGBA(NSColor($0))) }), supportsOpacity: false)
+                    ColorPicker("", selection: Binding(get: { Color(nsColor: model.color.nsColor) }, set: { model.setColor(RGBA(NSColor($0))) }), supportsOpacity: false)
                         .labelsHidden().tip("Other color")
                 }
             }
             Divider()
-            Toggle("Shadow and outline", isOn: Binding(get: { store.settings.decorated }, set: { model.setDecorated($0) }))
+            Toggle("Shadow and outline", isOn: Binding(get: { model.decorated }, set: { model.setDecorated($0) }))
             Toggle("Image shadow", isOn: Binding(get: { model.doc.imageShadow }, set: { model.setImageShadow($0) }))
             Toggle("Highlight cursor", isOn: Binding(get: { model.doc.highlightCursor }, set: { model.setHighlightCursor($0) }))
                 .disabled(model.doc.cursor == nil).help(model.doc.cursor == nil ? "Only for fullscreen snaps with the pointer in them" : "")
@@ -123,7 +123,7 @@ struct StylePanel: View {
     private func swatch(_ c: RGBA) -> some View {
         Button { model.setColor(c) } label: {
             RoundedRectangle(cornerRadius: 6).fill(Color(nsColor: c.nsColor)).frame(width: 30, height: 22)
-                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(store.settings.color == c ? Color.accentColor : .primary.opacity(0.25), lineWidth: store.settings.color == c ? 2.5 : 1) }
+                .overlay { RoundedRectangle(cornerRadius: 6).strokeBorder(model.color == c ? Color.accentColor : .primary.opacity(0.25), lineWidth: model.color == c ? 2.5 : 1) }
         }
         .buttonStyle(.plain).accessibilityLabel(c.hex)
     }

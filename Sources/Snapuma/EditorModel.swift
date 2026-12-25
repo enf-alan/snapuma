@@ -138,6 +138,11 @@ final class EditorModel: ObservableObject {
 
     // MARK: Style, shared by new shapes and the selected one
 
+    /// What the toolbar shows: the selected shape's own style, else the style the next shape gets.
+    var color: RGBA { selection?.color ?? Store.shared.settings.color }
+    var size: Double { selection?.size ?? Store.shared.settings.size }
+    var decorated: Bool { selection?.decorated ?? Store.shared.settings.decorated }
+
     func setColor(_ c: RGBA) {
         Store.shared.settings.color = c
         begin(); updateSelected { $0.color = c }; end()
