@@ -87,7 +87,7 @@ final class EditorWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
     required init?(coder: NSCoder) { fatalError() }
 
     private func present(_ activate: Bool) {
-        if activate { NSApp.activate(); window?.makeKeyAndOrderFront(nil) } else { window?.orderBack(nil) }
+        if activate { NSApp.comeForward(); window?.makeKeyAndOrderFront(nil) } else { window?.orderBack(nil) }
         updateInsets()
     }
     private func updateInsets() {

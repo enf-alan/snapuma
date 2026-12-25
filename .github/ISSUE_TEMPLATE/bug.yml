@@ -1,0 +1,15 @@
+name: Something does not work
+description: Tell us what went wrong
+labels: [bug]
+body:
+  - type: textarea
+    attributes: { label: What happened?, description: What did you do, what did you expect, and what did you see instead? }
+    validations: { required: true }
+  - type: input
+    attributes: { label: Snapuma version, description: Settings › General }
+    validations: { required: true }
+  - type: input
+    attributes: { label: macOS version and Mac model }
+    validations: { required: true }
+  - type: markdown
+    attributes: { value: "Please check screenshots for private information before you attach them. This page is public." }

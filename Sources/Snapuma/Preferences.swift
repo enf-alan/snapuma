@@ -8,7 +8,7 @@ final class PreferencesWindow: NSWindowController, NSWindowDelegate {
     static func show(activate: Bool = true, tab: String = "general") {
         if current == nil { current = PreferencesWindow(tab) }
         guard let w = current?.window else { return }
-        if activate { NSApp.activate(); w.makeKeyAndOrderFront(nil) } else { w.orderBack(nil) }
+        if activate { NSApp.comeForward(); w.makeKeyAndOrderFront(nil) } else { w.orderBack(nil) }
     }
     static var window: NSWindow? { current?.window }
     private init(_ tab: String) {
@@ -222,7 +222,7 @@ final class PermissionWindow: NSWindowController {
     private var timer: Timer?
     static func show(activate: Bool = true) {
         if current == nil { current = PermissionWindow() }
-        if activate { NSApp.activate(); current?.window?.makeKeyAndOrderFront(nil) } else { current?.window?.orderBack(nil) }
+        if activate { NSApp.comeForward(); current?.window?.makeKeyAndOrderFront(nil) } else { current?.window?.orderBack(nil) }
     }
     static var window: NSWindow? { current?.window }
     private init() {

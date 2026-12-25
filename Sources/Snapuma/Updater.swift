@@ -12,7 +12,7 @@ final class Updater: NSObject, SPUUpdaterDelegate, ObservableObject {
     func start() { if available { controller.startUpdater() } }
     func check() {
         guard available else { return Toast.shared.show("Updates work only in the installed app", isError: true) }
-        NSApp.activate(); controller.checkForUpdates(nil)
+        NSApp.comeForward(); controller.checkForUpdates(nil)
     }
 
     var automatic: Bool {

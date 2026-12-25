@@ -51,3 +51,8 @@ extension NSScreen {
         CGRect(x: r.minX + frame.minX, y: frame.maxY - r.maxY, width: r.width, height: r.height)
     }
 }
+
+extension NSApplication {
+    /// Plain `activate()` only asks the app in front to step back, and it may refuse. The user has just pressed our shortcut, so insist.
+    func comeForward() { activate(ignoringOtherApps: true) }
+}

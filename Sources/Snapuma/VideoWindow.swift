@@ -16,6 +16,8 @@ final class VideoModel: ObservableObject {
     @Published var to = 0.0
     @Published var playing = false
     @Published var busy = false
+    /// True once the clip was saved, copied or dragged somewhere, or when it was a file of the user's to begin with.
+    var kept = false
     private var observer: Any?
     private var cached: (key: String, url: URL)?
 
@@ -72,8 +74,11 @@ final class VideoWindow: NSWindowController, NSWindowDelegate {
 
     static func show(_ url: URL, name: String, scale: Double = 1, activate: Bool = true) {
         let w = VideoWindow(url, name: name, scale: scale)
+        w.model.kept = !url.path.hasPrefix(TempFiles.folder.path)
         open.append(w)
-        if activate { NSApp.activate(); w.window?.makeKeyAndOrderFront(nil) } else { w.window?.orderBack(nil) }
+        if activate { NSApp.comeForward(); w.window?.makeKeyAndOrderFront(nil) } else { w.window?.orderBack(nil) }
+        // Space should play, not type into the name.
+        onMain { w.window?.makeFirstResponder(nil) }
         let s = Store.shared.settings
         if s.autosaveVideo { w.autosave(to: Settings.folderURL(s.videoFolder)) }
     }
@@ -90,6 +95,24 @@ final class VideoWindow: NSWindowController, NSWindowDelegate {
         w.useGlass(content: NSHostingView(rootView: VideoView(model: model, save: { [weak self] in self?.saveImage(nil) }, copy: { [weak self] in self?.copyImage(nil) })))
     }
     required init?(coder: NSCoder) { fatalError() }
+    func windowShouldClose(_ w: NSWindow) -> Bool {
+        guard !model.kept else { return true }
+        let a = Self.discardAlert(name: model.name, seconds: model.duration, file: model.url)
+        a.beginSheetModal(for: w) { r in
+            if r == .alertFirstButtonReturn { self.saveImage(nil) }
+            if r == .alertThirdButtonReturn { self.model.kept = true; w.close() }
+        }
+        return false
+    }
+    /// Names the recording that would be lost.
+    private static func discardAlert(name: String, seconds: Double, file: URL) -> NSAlert {
+        let size = (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize).map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) }
+        let a = NSAlert()
+        a.messageText = "Delete this recording?"
+        a.informativeText = "“\(name.count > 120 ? name.prefix(120) + "…" : name)”\n\(time(seconds)) long\(size.map { ", \($0)" } ?? ""), not saved yet"
+        a.addButton(withTitle: "Save…"); a.addButton(withTitle: "Cancel"); a.addButton(withTitle: "Delete").hasDestructiveAction = true
+        return a
+    }
     func windowWillClose(_ n: Notification) { model.player.pause(); Self.open.removeAll { $0 === self } }
 
     private func autosave(to folder: URL) {
@@ -98,6 +121,7 @@ final class VideoWindow: NSWindowController, NSWindowDelegate {
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 let made = try await model.export(), target = FilenameTemplate.freeURL(folder: folder, name: FilenameTemplate.sanitize(model.name), ext: model.format.rawValue)
                 try FileManager.default.copyItem(at: made, to: target)
+                model.kept = true
                 Toast.shared.show("Video saved") { NSWorkspace.shared.activateFileViewerSelecting([target]) }
             } catch { Toast.shared.show(error.localizedDescription, isError: true) }
         }
@@ -109,6 +133,7 @@ final class VideoWindow: NSWindowController, NSWindowDelegate {
             do {
                 let u = try await model.export()
                 NSPasteboard.general.clearContents(); NSPasteboard.general.writeObjects([u as NSURL])
+                model.kept = true
                 Toast.shared.show("Video copied to clipboard")
             } catch { Toast.shared.show(error.localizedDescription, isError: true) }
         }
@@ -126,6 +151,7 @@ final class VideoWindow: NSWindowController, NSWindowDelegate {
                     let made = try await self.model.export()
                     if FileManager.default.fileExists(atPath: target.path) { _ = try FileManager.default.replaceItemAt(target, withItemAt: self.copy(of: made)) }
                     else { try FileManager.default.copyItem(at: made, to: target) }
+                    self.model.kept = true
                     Toast.shared.show("Video saved") { NSWorkspace.shared.activateFileViewerSelecting([target]) }
                 } catch { NSAlert(error: error).beginSheetModal(for: window) { _ in } }
             }
@@ -175,7 +201,7 @@ private struct VideoView: View {
             }
             .padding(6).glassEffect(.regular, in: .rect(cornerRadius: 16))
         }
-        .padding(12).ignoresSafeArea()
+        .padding([.horizontal, .bottom], 12).padding(.top, 6).ignoresSafeArea()
     }
 }
 
@@ -244,6 +270,7 @@ final class VideoDragView: NSView, NSDraggingSource, NSFilePromiseProviderDelega
         return (try? FileManager.default.linkItem(at: model.url, to: u)) == nil ? nil : u
     }
     func draggingSession(_ s: NSDraggingSession, sourceOperationMaskFor c: NSDraggingContext) -> NSDragOperation { .copy }
+    func draggingSession(_ s: NSDraggingSession, endedAt p: NSPoint, operation: NSDragOperation) { if !operation.isEmpty { model.kept = true } }
     func filePromiseProvider(_ p: NSFilePromiseProvider, fileNameForType t: String) -> String { "\(FilenameTemplate.sanitize(model.name)).\(model.format.rawValue)" }
     func operationQueue(for p: NSFilePromiseProvider) -> OperationQueue { work }
     func filePromiseProvider(_ p: NSFilePromiseProvider, writePromiseTo url: URL, completionHandler done: @escaping (Error?) -> Void) {

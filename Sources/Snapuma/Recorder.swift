@@ -15,6 +15,7 @@ final class Recorder: ObservableObject {
     @Published var drawing: ShapeKind? { didSet { drawPanel?.ignoresMouseEvents = drawing == nil } }
     @Published private(set) var hasDrawings = false
     var isActive: Bool { phase != .off }
+    var isRunning: Bool { phase == .recording || phase == .paused }
 
     private var framePanel: FloatingPanel?, controls: FloatingPanel?, webcam: FloatingPanel?, drawPanel: FloatingPanel?
     private var region: RegionView? { framePanel?.contentView as? RegionView }
@@ -125,6 +126,17 @@ final class Recorder: ObservableObject {
     }
 
     func cancel() {
+        if (phase == .recording || phase == .paused) && seconds >= 1 {
+            let wasRunning = phase == .recording
+            if wasRunning { recordOrPause() }
+            let a = NSAlert()
+            a.messageText = "Delete this recording?"
+            a.informativeText = "“\(name)”\n\(VideoWindow.time(seconds)) long, not saved yet"
+            a.addButton(withTitle: "Keep Recording"); a.addButton(withTitle: "Delete").hasDestructiveAction = true
+            a.window.level = .popUpMenu
+            NSApp.comeForward()
+            guard a.runModal() == .alertSecondButtonReturn else { if wasRunning { recordOrPause() }; return }
+        }
         let e = engine
         close()
         if let e { Task { await e.cancel() } }

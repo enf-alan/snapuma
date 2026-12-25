@@ -40,6 +40,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
 
     func application(_ app: NSApplication, open urls: [URL]) { urls.forEach(open) }
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool { true }
+    func applicationShouldTerminate(_ a: NSApplication) -> NSApplication.TerminateReply {
+        // Finish a running recording first instead of losing it.
+        guard Recorder.shared.isRunning else { return .terminateNow }
+        Recorder.shared.stop()
+        return .terminateCancel
+    }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool {
         // Opening the app again from Applications: show that it runs.
         if !hasVisibleWindows { PreferencesWindow.show() }
@@ -101,7 +107,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
     @objc func checkUpdates() { Updater.shared.check() }
     @objc func help() { NSWorkspace.shared.open(URL(string: "https://github.com/enf-alan/snapuma#readme")!) }
     @objc func openPanel() {
-        NSApp.activate()
+        NSApp.comeForward()
         let p = NSOpenPanel()
         p.allowedContentTypes = [.image, .movie]; p.allowsMultipleSelection = true
         if p.runModal() == .OK { p.urls.forEach(open) }
@@ -141,7 +147,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             guard let p = previousArea else { return Toast.shared.show("Capture an area first", isError: true) }
             guard let w = EditorWindow.open.last else { return perform(.capturePrevious) }
             Task { @MainActor in
-                do { let s = try await Capture.area(p); w.model.insert(s.image, scale: s.scale); w.window?.makeKeyAndOrderFront(nil); NSApp.activate() }
+                do { let s = try await Capture.area(p); w.model.insert(s.image, scale: s.scale); w.window?.makeKeyAndOrderFront(nil); NSApp.comeForward() }
                 catch { Toast.shared.show(error.localizedDescription, isError: true) }
             }
         default: break

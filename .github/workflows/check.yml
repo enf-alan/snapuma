@@ -1,0 +1,15 @@
+name: Check
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions: { contents: read }
+jobs:
+  check:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and test
+        run: scripts/check.sh
+      - name: Build the app
+        run: scripts/bundle.sh
