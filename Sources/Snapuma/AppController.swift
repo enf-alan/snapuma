@@ -35,6 +35,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         HotKeyCenter.shared.handler = { [weak self] in self?.perform($0) }
         HotKeyCenter.shared.start()
         Updater.shared.start()
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { n in
+            if (n.object as? NSWindow)?.styleMask.contains(.titled) == true { FocusReturn.windowClosed() }
+        }
         if !Capture.allowed { PermissionWindow.show() }
     }
 
