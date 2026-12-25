@@ -2,6 +2,7 @@
 import AVFoundation
 import AppKit
 import SnapumaCore
+import SwiftUI
 
 /// Development only: opens a window behind all others without taking the keyboard, so it can be photographed quietly.
 /// Usage: SNAPUMA_DEMO=editor|crop|style|settings:<tab>|permission|record SNAPUMA_IMAGE=<png>
@@ -29,6 +30,20 @@ enum Demo {
         add(.pen, 7, (0, 0), (0, 0)) { a in a.highlighter = true; a.points = (0...20).map { CGPoint(x: (0.16 + Double($0) * 0.012) * w, y: 0.47 * h) } }
         let m = EditorModel(doc: doc, name: "Snapuma demo")
         EditorWindow.show(m, activate: false)
+        if env["SNAPUMA_FRONT"] != nil {
+            // Our own colorful window behind the editor shows the glass without showing anyone's desktop.
+            let f = EditorWindow.open[0].window!.frame.insetBy(dx: -30, dy: -30)
+            let back = NSWindow(contentRect: f, styleMask: [.borderless], backing: .buffered, defer: false)
+            back.isReleasedWhenClosed = false
+            back.contentView = NSHostingView(rootView: ZStack {
+                AngularGradient(colors: [.orange, .pink, .purple, .blue, .teal, .green, .yellow, .orange], center: .center)
+                VStack(spacing: 14) { ForEach(0..<26, id: \.self) { _ in Text("Text behind the window 0123456789 Text behind the window 0123456789").font(.system(size: 20, weight: .bold)).lineLimit(1).fixedSize() } }
+            })
+            back.level = .floating; EditorWindow.open[0].window!.level = .floating
+            back.orderFrontRegardless(); EditorWindow.open[0].window!.orderFrontRegardless()
+            back.order(.below, relativeTo: EditorWindow.open[0].window!.windowNumber)
+            print("frame \(Int(f.minX)),\(Int(NSScreen.main!.frame.height - f.maxY)),\(Int(f.width)),\(Int(f.height))"); fflush(stdout)
+        }
         if what == "crop" { m.cropRect = CGRect(x: w * 0.15, y: h * 0.2, width: w * 0.6, height: h * 0.55) }
         else { m.selected = doc.annotations[1].id }
         return true
@@ -65,6 +80,20 @@ enum Demo {
                 if f == .gif, let src = CGImageSourceCreateWithURL(out as CFURL, nil) { let i = CGImageSourceCreateImageAtIndex(src, 0, nil)!; say("gif \(CGImageSourceGetCount(src)) frames \(i.width)x\(i.height)") }
                 else { say("\(f) \(try await describe(out)) (expected 1.5 s)") }
             }
+            // Closing an unsaved recording asks first and names it.
+            VideoWindow.show(movie, name: "My recording", activate: false)
+            try await Task.sleep(for: .milliseconds(700))
+            if let w = NSApp.windows.first(where: { $0.windowController is VideoWindow }) {
+                func texts(_ v: NSView) -> [String] { ((v as? NSTextField).map { [$0.stringValue] } ?? []) + v.subviews.flatMap(texts) }
+                func press(_ title: String, _ v: NSView) { if let b = v as? NSButton, b.title == title { b.performClick(nil) } else { v.subviews.forEach { press(title, $0) } } }
+                w.performClose(nil); try await Task.sleep(for: .milliseconds(500))
+                say("close asks: \(w.attachedSheet.map { texts($0.contentView!).filter { !$0.isEmpty }.joined(separator: " | ") } ?? "FAILED, nothing")")
+                if let s = w.attachedSheet { press("Cancel", s.contentView!) }; try await Task.sleep(for: .milliseconds(500))
+                say("after Cancel still open: \(w.isVisible && w.attachedSheet == nil)")
+                w.performClose(nil); try await Task.sleep(for: .milliseconds(500))
+                if let s = w.attachedSheet { press("Delete", s.contentView!) }; try await Task.sleep(for: .milliseconds(500))
+                say("after Delete closed: \(!w.isVisible)")
+            } else { say("FAILED no video window") }
         } catch { say("FAILED \(error)") }
         NSApp.terminate(nil)
     }
@@ -145,6 +174,7 @@ enum Demo {
         await key(51, "\u{7f}"); check(m.doc.annotations.count == n - 1, "⌫ deletes the selected shape")
         c.undoEdit(nil); check(m.doc.annotations.count == n, "undo brings it back")
         c.undoEdit(nil); check(m.doc.annotations.first { $0.kind == .rect }?.color == RGBA.palette[0], "undo restores the color")
+        if let r = m.doc.annotations.first(where: { $0.kind == .rect }) { m.selected = r.id; Store.shared.settings.color = RGBA.palette[4]; check(m.color == r.color, "the toolbar shows the selected shape's color") }
         c.undoEdit(nil); check(abs(m.doc.annotations.first { $0.kind == .rect }!.box.maxX - 1050) < 3, "undo restores the size")
         c.redoEdit(nil); check(abs(m.doc.annotations.first { $0.kind == .rect }!.box.maxX - 1100) < 3, "redo repeats it")
 

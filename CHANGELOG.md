@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+
+- Much clearer glass: the opacity setting now works like a terminal's, with the desktop shining through
+- Updates install as soon as Snapuma itself is unused, also while you keep working in other apps
+- The editor's toolbar shows the color and thickness of the selected shape
+
 ## 1.0.0
 
 - Snap an area, a window or the full screen, also frozen, delayed or the previous area again

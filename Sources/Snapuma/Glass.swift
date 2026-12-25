@@ -2,6 +2,23 @@ import AppKit
 import Combine
 import SwiftUI
 
+/// Blurs what is behind a window without coloring it, the way terminal apps do. macOS has no public call for this:
+/// its own blur views add a tint so strong that the opacity setting would hardly show.
+private enum WindowBlur {
+    private typealias Connection = @convention(c) () -> Int32
+    private typealias SetRadius = @convention(c) (Int32, Int32, Int32) -> Int32
+    private static let connection = symbol("CGSMainConnectionID", Connection.self)
+    private static let setRadius = symbol("CGSSetWindowBackgroundBlurRadius", SetRadius.self)
+    private static func symbol<T>(_ name: String, _ type: T.Type) -> T? {
+        dlsym(UnsafeMutableRawPointer(bitPattern: -2), name).map { unsafeBitCast($0, to: type) }
+    }
+    /// False when this macOS does not offer it; the caller then uses the public blur view.
+    static func set(_ radius: Int32, on window: NSWindow) -> Bool {
+        guard let connection, let setRadius, window.windowNumber > 0 else { return false }
+        return setRadius(connection(), Int32(window.windowNumber), radius) == 0
+    }
+}
+
 /// A window's background: the desktop behind it, blurred, under a tint as solid as the opacity setting says.
 final class GlassBackdrop: NSView {
     private let blur = NSVisualEffectView()
@@ -21,10 +38,23 @@ final class GlassBackdrop: NSView {
     }
     required init?(coder: NSCoder) { fatalError() }
     override func viewDidChangeEffectiveAppearance() { refresh() }
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        // The window server knows the window only once it is on screen.
+        onMain { [weak self] in
+            guard let self, let w = self.window else { return }
+            self.blur.isHidden = WindowBlur.set(24, on: w)
+            self.refresh()
+        }
+    }
 
     @objc private func refresh() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            tint.layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(Store.shared.opacity).cgColor
+            let color = NSColor(cgColor: NSColor.windowBackgroundColor.withAlphaComponent(Store.shared.opacity).cgColor)!
+            // With the clear blur the window draws the tint itself, so its shadow follows the round corners.
+            tint.isHidden = blur.isHidden
+            tint.layer?.backgroundColor = color.cgColor
+            window?.backgroundColor = blur.isHidden ? color : .clear
         }
     }
 }
@@ -33,7 +63,6 @@ extension NSWindow {
     /// Makes the window see-through and puts the glass backdrop under `content`.
     func useGlass(content: NSView) {
         isOpaque = false
-        backgroundColor = .clear
         titlebarAppearsTransparent = true
         let root = NSView()
         let back = GlassBackdrop()
