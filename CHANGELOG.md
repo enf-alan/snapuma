@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+
+- New icon: a puma's paw, also in the menu bar
+- Closing the editor gives the keyboard back to the app you were working in
+
 ## 1.0.1
 
 - Much clearer glass: the opacity setting now works like a terminal's, with the desktop shining through

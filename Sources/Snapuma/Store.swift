@@ -52,7 +52,28 @@ extension NSScreen {
     }
 }
 
+/// Remembers which app the user was in, so that it gets the keyboard back when Snapuma's last window closes.
+/// macOS does not do that for an app without a Dock icon: typing would go nowhere until the next click.
+enum FocusReturn {
+    private static var previous: NSRunningApplication?
+
+    static func remember() {
+        guard let front = NSWorkspace.shared.frontmostApplication, front != .current else { return }
+        previous = front
+    }
+    /// Call while a window closes. Does nothing if another window is still open or the user has already moved on.
+    static func windowClosed() {
+        onMain {
+            guard NSApp.isActive, !NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.titled) }),
+                  let app = previous, !app.isTerminated else { return }
+            previous = nil
+            NSApp.yieldActivation(to: app)
+            app.activate(from: .current)
+        }
+    }
+}
+
 extension NSApplication {
     /// Plain `activate()` only asks the app in front to step back, and it may refuse. The user has just pressed our shortcut, so insist.
-    func comeForward() { activate(ignoringOtherApps: true) }
+    func comeForward() { FocusReturn.remember(); activate(ignoringOtherApps: true) }
 }

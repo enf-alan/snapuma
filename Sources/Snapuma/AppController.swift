@@ -23,9 +23,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         #endif
         TempFiles.clear()
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        let icon = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: "Snapuma")?.withSymbolConfiguration(.init(pointSize: 15, weight: .semibold))
-        icon?.isTemplate = true
-        status.button?.image = icon
+        status.button?.image = Paw.menuBarIcon()
         status.button?.toolTip = "Snapuma"
         let menu = NSMenu(); menu.delegate = self
         status.menu = menu
@@ -35,6 +33,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         HotKeyCenter.shared.handler = { [weak self] in self?.perform($0) }
         HotKeyCenter.shared.start()
         Updater.shared.start()
+        NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: nil, queue: .main) { n in
+            if (n.object as? NSWindow)?.styleMask.contains(.titled) == true { FocusReturn.windowClosed() }
+        }
         if !Capture.allowed { PermissionWindow.show() }
     }
 
