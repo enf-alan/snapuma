@@ -11,7 +11,7 @@ app=dist/Snapuma.app
 rm -rf "$app"; mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources" "$app/Contents/Frameworks"
 cp "$bin/Snapuma" "$app/Contents/MacOS/"
 strip -x "$app/Contents/MacOS/Snapuma" 2>/dev/null || true
-[ -f Resources/AppIcon.icns ] || swift scripts/make-icon.swift Resources/AppIcon.icns
+[ -f Resources/AppIcon.icns ] || scripts/make-icon.sh
 cp Resources/AppIcon.icns LICENSE "$app/Contents/Resources/"
 cp .build/artifacts/sparkle/Sparkle/LICENSE "$app/Contents/Resources/Sparkle-LICENSE"
 sed "s/@VERSION@/$version/; s/@BUILD@/$build/" Resources/Info.plist > "$app/Contents/Info.plist"

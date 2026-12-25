@@ -23,9 +23,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         #endif
         TempFiles.clear()
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        let icon = NSImage(systemSymbolName: "viewfinder", accessibilityDescription: "Snapuma")?.withSymbolConfiguration(.init(pointSize: 15, weight: .semibold))
-        icon?.isTemplate = true
-        status.button?.image = icon
+        status.button?.image = Paw.menuBarIcon()
         status.button?.toolTip = "Snapuma"
         let menu = NSMenu(); menu.delegate = self
         status.menu = menu

@@ -2,6 +2,7 @@
 
 ## 1.0.2
 
+- New icon: a puma's paw, also in the menu bar
 - Closing the editor gives the keyboard back to the app you were working in
 
 ## 1.0.1
