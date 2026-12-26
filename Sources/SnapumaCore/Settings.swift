@@ -171,6 +171,9 @@ public struct Settings: Codable, Equatable {
 
     public init() {}
 
+    /// Snaps, and the edits made to them, go to the clipboard by themselves.
+    public var copiesSnaps: Bool { copySnaps || afterCapture == .copy }
+
     /// Reads stored settings. A key that is missing or no longer valid falls back to its default,
     /// so an update never loses the user's other choices.
     public static func load(from data: Data) -> Settings {

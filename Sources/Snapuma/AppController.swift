@@ -47,6 +47,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         Recorder.shared.stop()
         return .terminateCancel
     }
+    func applicationWillTerminate(_ n: Notification) {
+        EditorWindow.open.forEach { $0.copyEdits() }
+        Clipboard.finish()
+    }
     func applicationShouldHandleReopen(_ a: NSApplication, hasVisibleWindows: Bool) -> Bool {
         // Opening the app again from Applications: show that it runs.
         if !hasVisibleWindows { PreferencesWindow.show() }
@@ -234,6 +238,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
         if s.soundEffects { NSSound(contentsOfFile: "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/system/Screen Capture.aif", byReference: true)?.play() }
         let name = FilenameTemplate.expand(s.filenameTemplate, window: shot.windowTitle, type: s.imageFormat.rawValue)
         if s.autosave || s.afterCapture == .save { save(shot, name: name, announce: s.afterCapture != .editor) }
+        // Edits still waiting in an open editor go first, so that they never replace the newer snap.
+        EditorWindow.open.forEach { $0.copyEdits() }
         if s.copySnaps && s.afterCapture != .copy { Clipboard.copySnap(shot.image, scale: shot.scale) }
         switch s.afterCapture {
         case .editor: EditorWindow.show(shot, name: name)

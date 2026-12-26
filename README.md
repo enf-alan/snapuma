@@ -20,7 +20,7 @@ Needs macOS 26 or later. Snapuma lives in the menu bar and keeps itself up to da
 | ⌘2 | Snap the full screen |
 | ⌥⌘0 | Open the latest image again |
 
-Every snap is also copied to the clipboard, ready to paste. **Settings › General** switches that off.
+Every snap is also copied to the clipboard, ready to paste. Edit it, close the editor or switch to another app, and the edited picture is what you paste. **Settings › General** switches that off.
 
 **Only the web page:** point at the page in a browser and click; tabs, address bar and bookmarks stay out of the picture. Point at the browser's toolbar for the whole window. This needs the Accessibility permission once: **Settings › Interface › Allow…**. On the menu bar or the empty desktop, a click takes the whole screen.
 
