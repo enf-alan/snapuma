@@ -146,6 +146,7 @@ public struct Settings: Codable, Equatable {
     public var showHints = true
     public var showMagnifier = true
     public var highlightWindow = true
+    public var selectPages = true
     public var windowShadow = true
     public var delaySeconds = 10
     public var showNotifications = true

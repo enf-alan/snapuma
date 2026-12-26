@@ -1,6 +1,25 @@
 import CoreGraphics
 
+/// What a click takes while selecting an area.
+public enum ClickTarget: Equatable {
+    /// A part of the window with this index, for example the page in a browser.
+    case page(Int, CGRect)
+    case window(Int)
+    case screen
+}
+
 public enum Geometry {
+    /// Finds the target under the pointer. `windows` runs from front to back, `pages` holds the page areas of each of them,
+    /// `menuBar` is the strip at the top of the display. All in the same coordinates, counted from the top.
+    public static func target(at p: CGPoint, windows: [CGRect], pages: [[CGRect]], menuBar: CGRect) -> ClickTarget {
+        let inBar = menuBar.contains(p)
+        // Over the menu bar only a full screen window counts, not the small helpers other apps put there.
+        guard let i = windows.firstIndex(where: { $0.contains(p) && (!inBar || ($0.minY <= menuBar.minY && $0.height > menuBar.height * 2)) }) else { return .screen }
+        guard i < pages.count, let page = pages[i].map({ $0.intersection(windows[i]) }).first(where: { $0.contains(p) }),
+              page.width < windows[i].width - 1 || page.height < windows[i].height - 1 else { return .window(i) }
+        return .page(i, page)
+    }
+
     /// Keeps the drag direction but makes both sides equally long.
     public static func square(from s: CGPoint, to e: CGPoint) -> CGPoint {
         let side = max(abs(e.x - s.x), abs(e.y - s.y))

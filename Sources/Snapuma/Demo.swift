@@ -5,13 +5,14 @@ import SnapumaCore
 import SwiftUI
 
 /// Development only: opens a window behind all others without taking the keyboard, so it can be photographed quietly.
-/// Usage: SNAPUMA_DEMO=editor|crop|style|settings:<tab>|permission|record SNAPUMA_IMAGE=<png>
+/// Usage: SNAPUMA_DEMO=editor|crop|settings:<tab>|permission|video|selftest|uitest|pages SNAPUMA_IMAGE=<png or folder>
 enum Demo {
     static func run() -> Bool {
         let env = ProcessInfo.processInfo.environment
         if let b = env["SNAPUMA_BOARD"] { Clipboard.board = NSPasteboard(name: .init(b)) }
         guard let what = env["SNAPUMA_DEMO"] else { return false }
         if what == "selftest" { Task { @MainActor in await selfTest(URL(fileURLWithPath: env["SNAPUMA_IMAGE"]!)) }; return true }
+        if what == "pages" { Task { @MainActor in await pageTest(URL(fileURLWithPath: env["SNAPUMA_IMAGE"]!)) }; return true }
         if what == "uitest" { Task { @MainActor in await uiTest(env["SNAPUMA_IMAGE"]!) }; return true }
         if what.hasPrefix("settings") { PreferencesWindow.show(activate: false, tab: what.components(separatedBy: ":").last!); return true }
         if what == "permission" { PermissionWindow.show(activate: false); return true }
@@ -97,6 +98,22 @@ enum Demo {
             } else { say("FAILED no video window") }
         } catch { say("FAILED \(error)") }
         NSApp.terminate(nil)
+    }
+    /// Takes the pages of browser windows that show "Snapuma test page", and of no others.
+    @MainActor static func pageTest(_ dir: URL) async {
+        let t = Date(), all = Capture.windowsOnScreen(), windows = all.filter { $0.title.contains("Snapuma test page") }
+        guard BrowserPages.allowed else { print("no Accessibility permission"); return NSApp.terminate(nil) }
+        let pages: [CGWindowID: [CGRect]] = await withCheckedContinuation { c in BrowserPages.find(in: all) { c.resume(returning: $0) } }
+        print("\(windows.count) test windows, \(Int(Date().timeIntervalSince(t) * 1000)) ms")
+        for w in windows {
+            let c = CGPoint(x: w.frame.midX, y: w.frame.midY)
+            print("in front: \(all.first { $0.frame.contains(c) }?.id == w.id), window \(w.id) \(w.frame) pages \(pages[w.id] ?? [])")
+            for (n, p) in (pages[w.id] ?? []).enumerated() {
+                guard let s = try? await Capture.part(p.intersection(w.frame).offsetBy(dx: -w.frame.minX, dy: -w.frame.minY), of: w.id), let e = ImageEncoder.encode(s.image, scale: s.scale, format: .png, quality: 1) else { print("FAILED"); continue }
+                try? e.data.write(to: dir.appendingPathComponent("page-\(w.id)-\(n).png")); print("picture \(s.image.width)x\(s.image.height)")
+            }
+        }
+        fflush(stdout); NSApp.terminate(nil)
     }
     /// Uses the editor with events sent inside the app, so the real mouse and keyboard stay free.
     @MainActor static func uiTest(_ image: String) async {

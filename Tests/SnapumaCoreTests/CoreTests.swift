@@ -162,11 +162,43 @@ func shape(_ k: ShapeKind, _ a: CGPoint, _ b: CGPoint, _ c: RGBA = RGBA(1, 0, 0)
     }
 }
 
+@Suite struct ClickTargetTests {
+    let bar = CGRect(x: 0, y: 0, width: 1920, height: 30)
+    let browser = CGRect(x: 100, y: 100, width: 1000, height: 800), page = CGRect(x: 100, y: 220, width: 1000, height: 680)
+    func at(_ x: Double, _ y: Double, _ windows: [CGRect], _ pages: [[CGRect]]) -> ClickTarget {
+        Geometry.target(at: CGPoint(x: x, y: y), windows: windows, pages: pages, menuBar: bar)
+    }
+    @Test func browserWindow() {
+        #expect(at(500, 500, [browser], [[page]]) == .page(0, page))
+        #expect(at(500, 150, [browser], [[page]]) == .window(0))
+        #expect(at(500, 500, [browser], [[]]) == .window(0))
+        #expect(at(500, 500, [browser], []) == .window(0))
+        // Beside the developer tools, each part counts for itself, and nothing reaches over the window's edge.
+        let left = CGRect(x: 100, y: 220, width: 600, height: 900), tools = CGRect(x: 700, y: 220, width: 400, height: 680)
+        #expect(at(800, 500, [browser], [[left, tools]]) == .page(0, tools))
+        #expect(at(200, 500, [browser], [[left, tools]]) == .page(0, CGRect(x: 100, y: 220, width: 600, height: 680)))
+        // A page that fills its window is the window.
+        #expect(at(500, 500, [browser], [[browser]]) == .window(0))
+    }
+    @Test func frontWindowWins() {
+        let front = CGRect(x: 400, y: 400, width: 300, height: 300)
+        #expect(at(500, 500, [front, browser], [[], [page]]) == .window(0))
+        #expect(at(200, 500, [front, browser], [[], [page]]) == .page(1, page))
+    }
+    @Test func screen() {
+        #expect(at(50, 1000, [browser], [[page]]) == .screen)
+        #expect(at(500, 10, [browser], [[page]]) == .screen)
+        #expect(at(500, 10, [CGRect(x: 400, y: 0, width: 200, height: 30)], [[]]) == .screen)
+        // A full screen window covers the place of the menu bar.
+        #expect(at(500, 0, [CGRect(x: 0, y: 0, width: 1920, height: 1080)], [[]]) == .window(0))
+    }
+}
+
 @Suite struct SettingsTests {
     @Test func defaults() {
         let s = Settings()
         #expect(s.hotKey(.captureArea)?.display == "⌘1" && s.hotKey(.captureFullscreen)?.display == "⌘2" && s.hotKey(.openLatest)?.display == "⌥⌘0")
-        #expect(s.windowOpacity == 0.6 && s.copySnaps)
+        #expect(s.windowOpacity == 0.6 && s.copySnaps && s.selectPages)
     }
     @Test func roundTripAndRepair() throws {
         var s = Settings(); s.jpegQuality = 0.4; s.setHotKey(nil, for: .openLatest)

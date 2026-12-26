@@ -72,6 +72,15 @@ enum Capture {
         return Shot(image: image, scale: Double(filter.pointPixelScale), windowTitle: window.title ?? window.owningApplication?.applicationName ?? "")
     }
 
+    /// A part of a window, given in points from the window's top-left corner. Whatever lies over the window is not in the picture.
+    static func part(_ rect: CGRect, of id: CGWindowID) async throws -> Shot {
+        var s = try await window(id, shadow: false)
+        let r = CGRect(x: rect.minX * s.scale, y: rect.minY * s.scale, width: rect.width * s.scale, height: rect.height * s.scale).integral
+        guard let cut = s.image.cropping(to: r) else { throw CaptureError.empty }
+        s.image = cut
+        return s
+    }
+
     /// The pointer now, placed on a picture of `screen`.
     static func cursor(on screen: NSScreen) -> CapturedCursor? {
         guard let c = NSCursor.currentSystem else { return nil }
@@ -85,7 +94,7 @@ enum Capture {
         return CapturedCursor(image: image, frame: CGRect(x: tip.x - hot.x, y: tip.y - hot.y, width: size.width * scale, height: size.height * scale), hotSpot: hot)
     }
 
-    struct WindowInfo { var id: CGWindowID; var frame: CGRect; var title: String }
+    struct WindowInfo { var id: CGWindowID; var pid: pid_t; var frame: CGRect; var title: String }
 
     /// Windows from front to back, in CoreGraphics' global coordinates.
     static func windowsOnScreen() -> [WindowInfo] {
@@ -100,7 +109,7 @@ enum Capture {
             let owner = w[kCGWindowOwnerName as String] as? String ?? ""
             if owner == "Dock" || owner == "Window Server" { return nil }
             let title = w[kCGWindowName as String] as? String ?? ""
-            return WindowInfo(id: id, frame: frame, title: title.isEmpty ? owner : title)
+            return WindowInfo(id: id, pid: w[kCGWindowOwnerPID as String] as? pid_t ?? 0, frame: frame, title: title.isEmpty ? owner : title)
         }
     }
 

@@ -127,6 +127,8 @@ private struct FilesTab: View {
 
 private struct InterfaceTab: View {
     @ObservedObject var store = Store.shared
+    @LocalState private var pagesAllowed = BrowserPages.allowed
+    private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
     private let fonts = NSFontManager.shared.availableFontFamilies
     var body: some View {
         Form {
@@ -135,6 +137,13 @@ private struct InterfaceTab: View {
                 Toggle("Show hints", isOn: $store.settings.showHints)
                 Toggle("Show magnifier", isOn: $store.settings.showMagnifier)
                 Toggle("Highlight window under the pointer", isOn: $store.settings.highlightWindow)
+                Toggle(isOn: $store.settings.selectPages) {
+                    Text("Select only the page in browsers")
+                    if !pagesAllowed { Text("Needs the Accessibility permission. Snapuma reads only where the page is, not what is on it.") }
+                }
+                if store.settings.selectPages && !pagesAllowed {
+                    LabeledContent("Accessibility permission") { Button("Allow…") { BrowserPages.request() } }
+                }
                 Toggle("Add shadow to window snaps", isOn: $store.settings.windowShadow)
                 Stepper("Delayed snaps wait \(store.settings.delaySeconds) s", value: $store.settings.delaySeconds, in: 1...60)
             }
@@ -147,6 +156,8 @@ private struct InterfaceTab: View {
                 }
             }
         }
+        // The switch in System Settings may be turned at any time.
+        .onReceive(tick) { _ in if pagesAllowed != BrowserPages.allowed { pagesAllowed.toggle() } }
     }
 }
 
