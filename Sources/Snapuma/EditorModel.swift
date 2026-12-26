@@ -66,9 +66,11 @@ final class EditorModel: ObservableObject {
     private var undoStack: [Document] = [], redoStack: [Document] = []
     private var gestureStart: Document?
     private var clean: Document
+    /// The picture as it was last copied. Copying by itself does not count as finishing the picture, so this is apart from `clean`.
+    private var copied: Document
 
     init(doc: Document, name: String) {
-        self.doc = doc; self.name = name; clean = doc
+        self.doc = doc; self.name = name; clean = doc; copied = doc
         format = Store.shared.settings.imageFormat
     }
 
@@ -78,6 +80,8 @@ final class EditorModel: ObservableObject {
     }
     var isEdited: Bool { doc != clean }
     func markClean() { clean = doc }
+    var needsCopy: Bool { doc != copied }
+    func markCopied() { copied = doc }
     var selection: Annotation? { doc.annotations.first { $0.id == selected } }
 
     // MARK: Changes

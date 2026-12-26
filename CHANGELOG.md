@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.5
+
+- Edits are copied to the clipboard by themselves when you close the editor or switch to another app: snap, edit, close, paste
+
 ## 1.0.4
 
 - In a browser, a click on the page takes only the page, without tabs and address bar. Allow it once in Settings › Interface

@@ -95,8 +95,10 @@ final class EditorWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
         canvas.insets.top = max(12, (w.contentView?.bounds.height ?? 0) - w.contentLayoutRect.maxY + 10)
     }
     func windowDidResize(_ n: Notification) { updateInsets() }
+    func windowDidResignKey(_ n: Notification) { copyEdits() }
     func windowWillClose(_ n: Notification) {
         canvas.commitText()
+        copyEdits(announce: true)
         Latest.store(model)
         Self.open.removeAll { $0 === self }
     }
@@ -161,8 +163,15 @@ final class EditorWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
         canvas.commitText()
         let file = Store.shared.settings.copyPath ? model.encoded().flatMap { TempFiles.write($0, name: model.name) } : nil
         Clipboard.copy(Renderer.flatten(model.doc), scale: model.doc.scale, fileURL: file)
-        model.markClean()
+        model.markClean(); model.markCopied()
         Toast.shared.show("Image copied to clipboard")
+    }
+    /// Leaving the editor puts the edited picture on the clipboard, ready to paste. Without new edits the clipboard is left alone.
+    func copyEdits(announce: Bool = false) {
+        guard Store.shared.settings.copiesSnaps, model.needsCopy else { return }
+        Clipboard.copyLater(model.doc, name: model.name, format: model.format)
+        model.markCopied()
+        if announce { Toast.shared.show("Image copied to clipboard") }
     }
     @objc func copyAndClose(_ s: Any?) { copyImage(s); close() }
     @objc func pasteImage(_ s: Any?) { if let (i, scale) = Clipboard.image() { model.insert(i, scale: scale) } }
@@ -249,6 +258,7 @@ final class EditorWindow: NSWindowController, NSWindowDelegate, NSToolbarDelegat
             try e.data.write(to: url, options: .atomic)
             model.name = url.deletingPathExtension().lastPathComponent
             model.markClean()
+            copyEdits()
             Toast.shared.show("Image saved") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
             close()
         } catch { if let window { NSAlert(error: error).beginSheetModal(for: window) } }

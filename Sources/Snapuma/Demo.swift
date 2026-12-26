@@ -237,7 +237,56 @@ enum Demo {
         AppController.shared.deliver(shot); own.clearContents(); own.setString("mine", forType: .string); await wait(); check(own.string(forType: .string) == "mine", "a copy made meanwhile is not overwritten")
         Store.shared.settings.copySnaps = false
         AppController.shared.deliver(shot); await wait(); check(own.string(forType: .string) == "mine", "switched off, the clipboard is left alone")
-        closeAll(); own.releaseGlobally(); Clipboard.board = .general
+        closeAll()
+
+        // Edits are copied when the editor is left.
+        Store.shared.settings.copySnaps = true
+        func pixel(_ p: CGPoint) -> [UInt8] {
+            guard let i = Clipboard.image()?.0 else { return [] }
+            var d = [UInt8](repeating: 0, count: 4)
+            CGContext(data: &d, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+                .draw(i, in: CGRect(x: -p.x, y: p.y + 1 - Double(i.height), width: Double(i.width), height: Double(i.height)))
+            return d
+        }
+        func box(_ x: Double, _ c: Int) -> Annotation { var a = Annotation(kind: .rect, color: RGBA.palette[c], size: 5, start: P(x, 100), end: P(x + 200, 300)); a.filled = true; return a }
+        func leave(_ e: EditorWindow) { e.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification)) }
+        AppController.shared.deliver(shot); await wait()
+        var e1 = EditorWindow.open[0]; let plain = pixel(P(200, 200))
+        e1.model.change { $0.annotations.append(box(100, 0)) }; e1.close()
+        let red = pixel(P(200, 200)); check(!red.isEmpty && red != plain, "draw, close and paste at once gives the drawing")
+        await wait(); check(pixel(P(200, 200)) == red, "and it is still there later")
+        own.clearContents(); own.setString("mine", forType: .string)
+        EditorWindow.show(e1.model, activate: false); EditorWindow.open[0].close(); await wait()
+        check(own.string(forType: .string) == "mine", "closing without new edits leaves the clipboard alone")
+
+        AppController.shared.deliver(shot); await wait(); e1 = EditorWindow.open[0]
+        e1.model.change { $0.annotations.append(box(100, 0)) }; leave(e1)
+        check(pixel(P(200, 200)) == red && EditorWindow.open.count == 1 && e1.model.isEdited, "leaving the window copies too and keeps it open")
+        e1.undoEdit(nil); leave(e1); check(pixel(P(200, 200)) == plain, "an undo after that is copied as well")
+        e1.model.change { $0.annotations.append(box(100, 0)) }
+        AppController.shared.deliver(half); await wait()
+        check(Clipboard.image()?.0.width == 300 && EditorWindow.open.contains { $0 === e1 }, "a new snap wins over waiting edits, and the edited window stays")
+        leave(e1); await wait(); check(Clipboard.image()?.0.width == 300, "the older window does not take the clipboard back")
+        closeAll()
+
+        AppController.shared.deliver(shot); await wait(); e1 = EditorWindow.open[0]
+        var t = Annotation(kind: .text, color: RGBA.palette[0], size: 20, start: P(100, 100), end: P(100, 100)); t.text = ""
+        e1.model.begin(); e1.model.live { $0.annotations.append(t) }; e1.model.editingText = t.id; await settle()
+        (e1.window!.firstResponder as? NSTextView)?.insertText("MMMM", replacementRange: NSRange(location: NSNotFound, length: 0)); await settle()
+        let before = own.changeCount; e1.close()
+        check(e1.model.doc.annotations.first?.text == "MMMM" && own.changeCount != before && Clipboard.image()?.0.width == 1600, "closing while typing keeps and copies the text")
+
+        Store.shared.settings.copyPath = true
+        AppController.shared.deliver(shot); await wait(); e1 = EditorWindow.open[0]
+        e1.model.change { $0.annotations.append(box(100, 0)) }; e1.close()
+        let link = own.string(forType: .fileURL).flatMap(URL.init(string:)); check(link.map { FileManager.default.fileExists(atPath: $0.path) } == true, "the file comes along when that is switched on")
+        Store.shared.settings.copyPath = false
+
+        Store.shared.settings.copySnaps = false; own.clearContents(); own.setString("mine", forType: .string)
+        AppController.shared.deliver(shot); await wait(); e1 = EditorWindow.open[0]
+        e1.model.change { $0.annotations.append(box(100, 0)) }; leave(e1); e1.close(); await wait()
+        check(own.string(forType: .string) == "mine", "switched off, edits do not touch the clipboard")
+        own.releaseGlobally(); Clipboard.board = .general
         Store.shared.settings = saved
         print(failures == 0 ? "ALL OK" : "\(failures) FAILED"); fflush(stdout); NSApp.terminate(nil)
     }
