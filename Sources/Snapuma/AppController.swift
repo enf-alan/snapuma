@@ -160,24 +160,28 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             guard let self, let r else { return }
             if case .area(let a) = r.selection { self.previousArea = a }
             if r.video {
-                switch r.selection {
-                case .area(let a): Recorder.shared.open(a, title: Capture.title(under: a), start: true)
-                case .window(_, let a, let t): Recorder.shared.open(a, title: t, start: true)
-                }
-                return
+                return Recorder.shared.open(r.selection.area, title: r.selection.title, start: true)
             }
-            if frozen, case .area(let a) = r.selection, var s = AreaSelector.shared.frozenShot(a) { s.windowTitle = Capture.title(under: a); return self.deliver(s) }
+            if frozen {
+                switch r.selection {
+                case .area(let a), .screen(let a): if var s = AreaSelector.shared.frozenShot(a) { s.windowTitle = r.selection.title; return self.deliver(s) }
+                default: break
+                }
+            }
             let go = { self.take(r.selection) }
             guard r.delayed else { return go() }
-            let id = switch r.selection { case .area(let a): a.displayID; case .window(_, let a, _): a.displayID }
-            self.wait(on: NSScreen.with(id: id) ?? .underMouse, go)
+            self.wait(on: NSScreen.with(id: r.selection.area.displayID) ?? .underMouse, go)
         }
     }
 
     private func take(_ s: Selection) {
+        take(title: s.title) { try await self.shot(of: s, shadow: Store.shared.settings.windowShadow) }
+    }
+    private func shot(of s: Selection, shadow: Bool) async throws -> Shot {
         switch s {
-        case .area(let a): take(title: Capture.title(under: a)) { try await Capture.area(a) }
-        case .window(let id, _, let t): take(title: t) { try await Capture.window(id, shadow: Store.shared.settings.windowShadow) }
+        case .area(let a), .screen(let a): try await Capture.area(a)
+        case .window(let id, _, _): try await Capture.window(id, shadow: shadow)
+        case .page(let id, let r, _, _): try await Capture.part(r, of: id)
         }
     }
 
@@ -188,12 +192,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSMenuDelegate, NSWi
             AreaSelector.shared.begin { r in
                 guard let r else { return done(nil) }
                 Task { @MainActor in
-                    do {
-                        switch r.selection {
-                        case .area(let a): self.previousArea = a; done(try await Capture.area(a))
-                        case .window(let id, _, _): done(try await Capture.window(id, shadow: false))
-                        }
-                    } catch { Toast.shared.show(error.localizedDescription, isError: true); done(nil) }
+                    if case .area(let a) = r.selection { self.previousArea = a }
+                    do { done(try await self.shot(of: r.selection, shadow: false)) } catch { Toast.shared.show(error.localizedDescription, isError: true); done(nil) }
                 }
             }
         }

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4
+
+- In a browser, a click on the page takes only the page, without tabs and address bar. Allow it once in Settings › Interface
+- While selecting an area, a click on the menu bar or the empty desktop takes the whole screen
+
 ## 1.0.3
 
 - Every snap is copied to the clipboard right away; switch it off in Settings › General

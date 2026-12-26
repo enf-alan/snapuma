@@ -6,6 +6,17 @@ import Vision
 enum Selection {
     case area(Area)
     case window(CGWindowID, Area, String)
+    /// The page in a browser window: its place in the window, its place on the display, the window's title.
+    case page(CGWindowID, CGRect, Area, String)
+    case screen(Area)
+
+    var area: Area {
+        switch self { case .area(let a), .window(_, let a, _), .page(_, _, let a, _), .screen(let a): a }
+    }
+    /// For the file name.
+    var title: String {
+        switch self { case .area(let a): Capture.title(under: a); case .window(_, _, let t), .page(_, _, _, let t): t; case .screen: "" }
+    }
 }
 
 struct SelectionResult {
@@ -26,6 +37,8 @@ final class AreaSelector {
     /// Still pictures of the displays: what the magnifier reads and, in frozen mode, what the user sees.
     fileprivate(set) var stills: [CGDirectDisplayID: Shot] = [:]
     fileprivate var windows: [Capture.WindowInfo] = []
+    fileprivate var pages: [CGWindowID: [CGRect]] = [:]
+    private var round = 0
     private(set) var frozen = false
     fileprivate var videoOnly = false
     var isActive: Bool { !panels.isEmpty }
@@ -34,7 +47,16 @@ final class AreaSelector {
         guard !isActive else { return }
         self.done = done; self.frozen = frozen; self.videoOnly = videoOnly
         stills = [:]
-        windows = Capture.windowsOnScreen()
+        windows = Capture.windowsOnScreen(); pages = [:]
+        round += 1
+        if Store.shared.settings.selectPages {
+            let now = round
+            BrowserPages.find(in: windows) { [weak self] in
+                guard let self, round == now, self.done != nil else { return }
+                pages = $0
+                panels.forEach { ($0.contentView as? SelectorView)?.refreshInfo() }
+            }
+        }
         if frozen {
             Task { @MainActor in
                 for s in NSScreen.screens { self.stills[s.displayID] = try? await Capture.display(s.displayID) }
@@ -105,7 +127,6 @@ final class SelectorView: NSView {
     private lazy var infoView = NSHostingView(rootView: SelectorInfoView(info: info))
     private var start: CGPoint?, end: CGPoint?
     private var movingFrom: CGPoint?
-    private var hovered: Capture.WindowInfo?
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -174,10 +195,7 @@ final class SelectorView: NSView {
         start = nil; end = nil; movingFrom = nil
         if r.width >= 4 && r.height >= 4 {
             finish(.area(Area(displayID: screen.displayID, rect: r)), flags)
-        } else if let w = windowUnderMouse() {
-            let local = screen.local(NSScreen.flip(w.frame)).intersection(bounds)
-            finish(.window(w.id, Area(displayID: screen.displayID, rect: local), w.title), flags)
-        } else { update() }
+        } else { finish(underMouse(), flags) }
     }
 
     private func finish(_ s: Selection, _ flags: NSEvent.ModifierFlags) {
@@ -220,9 +238,16 @@ final class SelectorView: NSView {
 
     // MARK: Drawing
 
-    private func windowUnderMouse() -> Capture.WindowInfo? {
+    /// What a click would take now.
+    private func underMouse() -> Selection {
         let p = NSScreen.flip(CGRect(origin: NSEvent.mouseLocation, size: .zero)).origin
-        return owner.windows.first { $0.frame.contains(p) }
+        let all = NSScreen.flip(screen.frame), bar = CGRect(x: all.minX, y: all.minY, width: all.width, height: screen.frame.maxY - screen.visibleFrame.maxY)
+        let here = { (r: CGRect) in Area(displayID: self.screen.displayID, rect: self.screen.local(NSScreen.flip(r)).intersection(self.bounds)) }
+        switch Geometry.target(at: p, windows: owner.windows.map(\.frame), pages: owner.windows.map { owner.pages[$0.id] ?? [] }, menuBar: bar) {
+        case .page(let i, let r): let w = owner.windows[i]; return .page(w.id, r.offsetBy(dx: -w.frame.minX, dy: -w.frame.minY), here(r), w.title)
+        case .window(let i): let w = owner.windows[i]; return .window(w.id, here(w.frame), w.title)
+        case .screen: return .screen(Area(displayID: screen.displayID, rect: bounds))
+        }
     }
 
     func refreshInfo() { update() }
@@ -244,9 +269,11 @@ final class SelectorView: NSView {
         frameLine.path = rect.map { CGPath(rect: $0.insetBy(dx: -0.5, dy: -0.5), transform: nil) }
         frameLine.strokeColor = accent.cgColor
 
-        hovered = here && rect == nil ? windowUnderMouse() : nil
-        let box = hovered.map { screen.local(NSScreen.flip($0.frame)).intersection(bounds) }
-        windowBox.path = set.highlightWindow ? box.map { CGPath(roundedRect: $0.insetBy(dx: 1, dy: 1), cornerWidth: min(10, $0.width / 2 - 1), cornerHeight: min(10, $0.height / 2 - 1), transform: nil) } : nil
+        let target = here && rect == nil && set.highlightWindow ? underMouse() : nil
+        windowBox.path = target.map { t in
+            let b = t.area.rect, round: CGFloat = if case .window = t { 10 } else { 0 }
+            return CGPath(roundedRect: b.insetBy(dx: 1, dy: 1), cornerWidth: min(round, b.width / 2 - 1), cornerHeight: min(round, b.height / 2 - 1), transform: nil)
+        }
         windowBox.strokeColor = accent.cgColor
         windowBox.fillColor = accent.withAlphaComponent(0.12).cgColor
 
@@ -293,8 +320,8 @@ private struct SelectorInfoView: View {
 
     private var lines: [(String, String)] {
         info.videoOnly
-            ? [("Drag", "record an area"), ("Click", "record a window"), ("⇧", "square"), ("Space", "move the area"), ("Esc", "cancel")]
-            : [("Drag", "snap an area"), ("Click", "snap a window"), ("⌥", "record video instead"), ("⌘", "snap after a delay"), ("⇧", "square"),
+            ? [("Drag", "record an area"), ("Click", "record a window, page or screen"), ("⇧", "square"), ("Space", "move the area"), ("Esc", "cancel")]
+            : [("Drag", "snap an area"), ("Click", "snap a window, page or screen"), ("⌥", "record video instead"), ("⌘", "snap after a delay"), ("⇧", "square"),
                ("Space", "move the area"), ("⌘C", "copy the color"), ("⌘A", "copy QR code or text"), ("Esc", "cancel")]
     }
 
